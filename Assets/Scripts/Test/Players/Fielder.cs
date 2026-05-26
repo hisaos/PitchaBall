@@ -116,13 +116,13 @@ namespace Test
           if (direction.sqrMagnitude > minCoverDistance)
           {
             var d = direction.normalized;
-            fielderRigidbody.velocity = new Vector3(d.x, 0f, d.z) * moveSpeed;
+            fielderRigidbody.linearVelocity = new Vector3(d.x, 0f, d.z) * moveSpeed;
           }
           else
           {
             // ある程度カバーする塁に近づいていたら塁にスナップして止める
             transform.position = baseCoverPositionVector[coveringBaseNumber];
-            fielderRigidbody.velocity = Vector3.zero;
+            fielderRigidbody.linearVelocity = Vector3.zero;
 
             if (hasBall)
             {
@@ -147,13 +147,13 @@ namespace Test
         else
         {
           // 通常移動時
-          if (isPlayer) fielderRigidbody.velocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * moveSpeed;
+          if (isPlayer) fielderRigidbody.linearVelocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * moveSpeed;
           else
           {
             if (targetBall)
             {
               var direction = (targetBall.transform.position - transform.position).normalized;
-              fielderRigidbody.velocity = new Vector3(direction.x, 0f, direction.z) * moveSpeed;
+              fielderRigidbody.linearVelocity = new Vector3(direction.x, 0f, direction.z) * moveSpeed;
             }
           }
         }
@@ -317,7 +317,7 @@ namespace Test
       isCoveringBase = false;
 
       // velocityも0にしておく
-      fielderRigidbody.velocity = Vector3.zero;
+      fielderRigidbody.linearVelocity = Vector3.zero;
     }
 
     public void NotifyBallAngle(float angle)

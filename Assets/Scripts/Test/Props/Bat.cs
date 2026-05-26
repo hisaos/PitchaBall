@@ -38,7 +38,7 @@ namespace Test
         var ballRigidbody = other.gameObject.GetComponent<Rigidbody>();
         var ballTransform = other.gameObject.transform;
         var batPivotTransform = this.transform.parent.transform;
-        ballRigidbody.velocity = Vector3.zero;
+        ballRigidbody.linearVelocity = Vector3.zero;
         ballRigidbody.useGravity = true;
 
         // バットを一時的に無効化（1.5秒後復活）

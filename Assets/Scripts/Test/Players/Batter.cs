@@ -99,7 +99,7 @@ namespace Test
       }
 
       // バッターボックスの中でバッターを動かす
-      if (isPlayer) playerRigidbody.velocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * moveSpeed;
+      if (isPlayer) playerRigidbody.linearVelocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * moveSpeed;
       else
       {
         // var d = (bx - prev_bx);

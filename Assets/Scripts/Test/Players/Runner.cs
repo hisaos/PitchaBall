@@ -70,13 +70,13 @@ namespace Test
       if (dist2d.sqrMagnitude >= minRunningDistance)
       {
         isRunning = true;
-        runnerRigidbody.velocity = (dist2d.normalized * runningSpeed);
+        runnerRigidbody.linearVelocity = (dist2d.normalized * runningSpeed);
       }
       else
       {
         // Debug.Log("Reach: " + distinationBase);
         transform.position = BattingManager.Instance.bases[distinationBaseNumber].position + Vector3.up;
-        runnerRigidbody.velocity = Vector3.zero;
+        runnerRigidbody.linearVelocity = Vector3.zero;
         parkingBaseNumber = distinationBaseNumber;
         // Debug.Log("Now Parking: " + parkingBase);
 
