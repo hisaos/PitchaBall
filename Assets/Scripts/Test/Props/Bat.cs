@@ -22,8 +22,8 @@ namespace Test
     void Start()
     {
       batCollider = GetComponentInChildren<Collider>();
-      pitcher = FindObjectOfType<Pitcher>().gameObject;
-      fielders = new List<Fielder>(FindObjectsOfType<Fielder>());
+      pitcher = FindAnyObjectByType<Pitcher>().gameObject;
+      fielders = new List<Fielder>(FindObjectsByType<Fielder>());
       sweetspot = transform.Find("sweetspot"); // sweetspot
       minDistanceContact = transform.Find("minDistanceContact");  // minDistanceContact
       baseDistanceToSweetspot = Vector3.Distance(sweetspot.localPosition, minDistanceContact.localPosition);
@@ -54,7 +54,7 @@ namespace Test
         ballRigidbody.AddForce(new Vector3(-Mathf.Sin(batAngle * deg2rad), 1f / (dist / baseDistanceToSweetspot), -Mathf.Cos(batAngle * deg2rad)) * batterPower, ForceMode.Impulse);
 
         // カメラをFieldCameraに切り替え
-        ExecuteEvents.Execute<ICameraManagerMessageHander>(
+        ExecuteEvents.Execute<ICameraManagerMessageHandler>(
           target: CameraManager.Instance,
           eventData: null,
           functor: (receiver, eventData) => receiver.SwitchCamera(false, ballTransform)
@@ -79,7 +79,7 @@ namespace Test
         }
 
         // 既存のランナーにフォースアウトになる塁を通知した上で、走らせ始める
-        var runners = FindObjectsOfType<Runner>();
+        var runners = FindObjectsByType<Runner>();
         foreach (var r in runners)
         {
           ExecuteEvents.Execute<IRunnerMessageHandler>(

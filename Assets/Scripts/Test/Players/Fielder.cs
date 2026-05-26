@@ -93,7 +93,7 @@ namespace Test
 
     void Start()
     {
-      fielders = new List<Fielder>(GameObject.FindObjectsOfType<Fielder>());
+      fielders = new List<Fielder>(FindObjectsByType<Fielder>());
     }
 
     void Update()
@@ -127,7 +127,7 @@ namespace Test
             if (hasBall)
             {
               // 塁上でボールを持ってたらタッチアップアウトとフォースアウトの宣言をして引っ掛かるランナーをアウトにする
-              var runners = GameObject.FindObjectsOfType<Runner>();
+              var runners = FindObjectsByType<Runner>();
               foreach (var r in runners)
               {
                 ExecuteEvents.Execute<IRunnerMessageHandler>(
@@ -187,7 +187,7 @@ namespace Test
         b.GetComponent<Rigidbody>().AddForce(directionVector * throwForce, ForceMode.Impulse);
 
         // FieldCameraの追跡対象を投げたボールにする
-        ExecuteEvents.Execute<ICameraManagerMessageHander>(
+        ExecuteEvents.Execute<ICameraManagerMessageHandler>(
           target: CameraManager.Instance,
           eventData: null,
           functor: (receiver, eventData) => receiver.SwitchCamera(false, b.transform)
@@ -228,7 +228,7 @@ namespace Test
           RunnerManager.Instance.NotifyRunnerOut(1, -1);
 
           // 残っているランナーにタッチアップとフォースアウトになる塁の変更を通知
-          var runners = GameObject.FindObjectsOfType<Runner>();
+          var runners = FindObjectsByType<Runner>();
           foreach (var r in runners)
           {
             ExecuteEvents.Execute<IRunnerMessageHandler>(
@@ -244,7 +244,7 @@ namespace Test
         }
 
         // FieldCameraの追跡対象をこのFielderにする
-        ExecuteEvents.Execute<ICameraManagerMessageHander>(
+        ExecuteEvents.Execute<ICameraManagerMessageHandler>(
           target: CameraManager.Instance,
           eventData: null,
           functor: (receiver, eventData) => receiver.SwitchCamera(false, this.transform)
@@ -266,7 +266,7 @@ namespace Test
         );
 
         // 残っているランナーにタッチアップとフォースアウトになる塁の変更を通知
-        var runners = GameObject.FindObjectsOfType<Runner>();
+        var runners = FindObjectsByType<Runner>();
         foreach (var r in runners)
         {
           ExecuteEvents.Execute<IRunnerMessageHandler>(

@@ -50,8 +50,8 @@ namespace Test
     {
       isPlayer = false;
       pitchInterval = PitchInterval;
-      batter = FindObjectOfType<Batter>();
-      fielders = new List<Fielder>(FindObjectsOfType<Fielder>());
+      batter = FindAnyObjectByType<Batter>();
+      fielders = new List<Fielder>(FindObjectsByType<Fielder>());
     }
 
     // Update is called once per frame

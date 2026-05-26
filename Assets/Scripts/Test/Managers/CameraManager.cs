@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Test
 {
-  public class CameraManager : MonoBehaviour, ICameraManagerMessageHander
+  public class CameraManager : MonoBehaviour, ICameraManagerMessageHandler
   {
     public Camera MainCamera;
     public Camera FieldCamera;

@@ -65,7 +65,7 @@ namespace Test
     {
       // ランナーの動いている状態を更新
       // Todo: runnersはランナーの状態が変わった時だけ取得してソートして持っておく
-      runners = new List<Runner>(GameObject.FindObjectsOfType<Runner>());
+      runners = new List<Runner>(FindObjectsByType<Runner>());
       runners.Sort((a, b) => b.StartingBaseNumber - a.StartingBaseNumber);
 
       isRunning = false;
@@ -108,7 +108,7 @@ namespace Test
     // ランナーにアウトを通知（多分後で消す）
     public void NotifyRunnerOut(int type, int baseNum)
     {
-      var runners = new List<Runner>(GameObject.FindObjectsOfType<Runner>());
+      var runners = new List<Runner>(FindObjectsByType<Runner>());
       if (type == 0)
       {
         // アウト
@@ -163,7 +163,7 @@ namespace Test
     // デッドボール・四球で進塁させる用
     public void ProceedRunnersAtBat()
     {
-      var runners = new List<Runner>(GameObject.FindObjectsOfType<Runner>());
+      var runners = new List<Runner>(FindObjectsByType<Runner>());
       runners.Sort((a, b) => a.ParkingBaseNumber - b.ParkingBaseNumber);
       var index = -1;
       foreach (var r in runners)
@@ -216,13 +216,13 @@ namespace Test
     // 塁にいるランナーのキャッシュを取る
     public void CacheRunnersAtPitch()
     {
-      runnersAtPitch = new List<Runner>(GameObject.FindObjectsOfType<Runner>());
+      runnersAtPitch = new List<Runner>(FindObjectsByType<Runner>());
     }
 
     public void ResetRunnersAtBat()
     // 打撃にカメラを戻す時にランナー全員にリセットを掛ける
     {
-      runners = new List<Runner>(GameObject.FindObjectsOfType<Runner>());
+      runners = new List<Runner>(FindObjectsByType<Runner>());
       foreach (var r in runners)
       {
         ExecuteEvents.Execute<IRunnerMessageHandler>(
@@ -254,7 +254,7 @@ namespace Test
 
     public void NotifyRunnersFair()
     {
-      var runners = FindObjectsOfType<Runner>();
+      var runners = FindObjectsByType<Runner>();
       foreach (var r in runners)
       {
         ExecuteEvents.Execute<IRunnerMessageHandler>(
@@ -267,7 +267,7 @@ namespace Test
 
     public void DisnotifyRunnersFair()
     {
-      var runners = FindObjectsOfType<Runner>();
+      var runners = FindObjectsByType<Runner>();
       foreach (var r in runners)
       {
         ExecuteEvents.Execute<IRunnerMessageHandler>(

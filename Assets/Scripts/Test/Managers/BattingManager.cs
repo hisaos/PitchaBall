@@ -89,9 +89,9 @@ namespace Test
       outCount = 0;
       JudgeText.enabled = false;
 
-      pitcher = FindObjectOfType<Pitcher>().gameObject;
-      batter = FindObjectOfType<Batter>().gameObject;
-      fielders = new List<Fielder>(FindObjectsOfType<Fielder>());
+      pitcher = FindAnyObjectByType<Pitcher>().gameObject;
+      batter = FindAnyObjectByType<Batter>().gameObject;
+      fielders = new List<Fielder>(FindObjectsByType<Fielder>());
 
       ScoreText0.color = Color.red;
       ScoreText1.color = Color.white;
@@ -206,7 +206,7 @@ namespace Test
       isBallHit = false;
 
       // カメラをMainCameraに切り替え
-      ExecuteEvents.Execute<ICameraManagerMessageHander>(
+      ExecuteEvents.Execute<ICameraManagerMessageHandler>(
         target: CameraManager.Instance,
         eventData: null,
         functor: (receiver, eventData) => receiver.SwitchCamera(true, null)
