@@ -1,13 +1,9 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Test
-
 {
   public class Batter : MonoBehaviour, IBatterMessageHandler
   {
-    private InputActions inputActions;
     private bool isPlayer;
     public bool IsPlayer { get { return isPlayer; } set { isPlayer = value; } }
 
@@ -24,38 +20,30 @@ namespace Test
     private Bat batComponent;
     private bool canSwingBat;
 
-    // 打力
-    public float power = 2f;
-
     private Vector3 pivot;
     private float batAngle;
 
     // バットの動く向き
     private float batSwingVector;
-    public float maxBatAngle = 90f;
-    public float minBatAngle = -90f;
 
     private float batSwingTime;
-    public float batSwingSpeed = 5f;
+    private const float baseFrameRate = 60f;
 
     // CPU制御用
     private bool isCountingDownToSwing = false;
     private float timeToSwingBat;
     private float timeToKeepSwinging = -1f;
 
-    // ボールの位置追尾用
+    // ボールの位置追尾用（CPUの打席移動で使う予定）
     private GameObject ball;
-    private float prev_bx;
-    private float bx;
-    public Vector3 ball_offset;
 
-    [SerializeField] private float moveSpeed;
+    private BattingConfig config;
 
     private void Awake()
     {
+      config = GameConfig.Batting;
       isPlayer = true;
 
-      inputActions = new InputActions();
       playerRigidbody = GetComponent<Rigidbody>();
       playerCollider = GetComponent<Collider>();
 
@@ -64,63 +52,50 @@ namespace Test
       bat = Instantiate(Bat, pivot, Quaternion.identity);
       bat.transform.SetParent(this.transform);
       batSwingVector = -1f;
-      batAngle = minBatAngle;
+      batAngle = config.minBatAngle;
       batComponent = bat.GetComponentInChildren<Bat>();
-      timeToSwingBat = 0.8f + Random.Range(-0.1f, 0.1f);
+      timeToSwingBat = NextCpuSwingDelay();
+    }
 
-      inputActions.Player.A.performed += (context) =>
+    private void OnBattingA()
+    {
+      // batAngleを増やしてバットを振る
+      // バットを振ったらデッドボールしなくなる
+      if (canSwingBat && isPlayer)
       {
-        // batAngleを増やしてバットを振る
-        // バットを振ったらデッドボールしなくなる
-        if (canSwingBat && isPlayer)
-        {
-          batSwingVector = 1f;
-          playerCollider.enabled = false;
-          batComponent.EnableBat();
-          canSwingBat = false;
-        }
-      };
-      inputActions.Player.A.canceled += (context) =>
-      {
-        // batAngleを減らしてバットを戻す
-        if (isPlayer) batSwingVector = -1f;
-      };
-      inputActions.Player.B.performed += (context) =>
-      {
-      };
+        batSwingVector = 1f;
+        playerCollider.enabled = false;
+        batComponent.EnableBat();
+        canSwingBat = false;
+      }
+    }
+
+    private void OnBattingACanceled()
+    {
+      // batAngleを減らしてバットを戻す
+      if (isPlayer) batSwingVector = -1f;
     }
 
     private void FixedUpdate()
     {
-      if (ball)
-      {
-        prev_bx = bx;
-        bx = ball.transform.position.x;
-      }
-
       // バッターボックスの中でバッターを動かす
-      if (isPlayer) playerRigidbody.linearVelocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * moveSpeed;
-      else
+      if (isPlayer)
       {
-        // var d = (bx - prev_bx);
-        // if (ball) playerRigidbody.velocity = new Vector3(d / Mathf.Abs(d), 0f, 0f) * moveSpeed;
-        // else playerRigidbody.velocity = Vector3.zero;
+        playerRigidbody.linearVelocity = new Vector3(-stickVector.x, 0f, -stickVector.y) * config.moveSpeed;
       }
     }
 
     private void Update()
     {
-      stickVector = inputActions.Player.Move.ReadValue<Vector2>();
-
-      batComponent.batterPower = power;
+      stickVector = InputService.BattingMove;
 
       // CPU制御用
       if (!isPlayer)
       {
-        batSwingTime = 180f / batSwingSpeed;
+        // フルスイングにかかる秒数
+        batSwingTime = 180f / (config.batSwingSpeed * baseFrameRate);
 
         if (isCountingDownToSwing) timeToSwingBat -= Time.deltaTime;
-        // Debug.Log("TimeToSwing: " + timeToSwingBat);
         if (timeToKeepSwinging >= 0f) timeToKeepSwinging -= Time.deltaTime;
 
         // ここでバットを振る
@@ -138,15 +113,16 @@ namespace Test
 
     private void SwingBat()
     {
-      batAngle += batSwingVector * batSwingSpeed;
-      if (batAngle > maxBatAngle)
+      // フレームレート非依存でバットを回す
+      batAngle += batSwingVector * config.batSwingSpeed * baseFrameRate * Time.deltaTime;
+      if (batAngle > config.maxBatAngle)
       {
-        batAngle = maxBatAngle;
+        batAngle = config.maxBatAngle;
         batComponent.DisableBat();
       }
-      else if (batAngle < minBatAngle)
+      else if (batAngle < config.minBatAngle)
       {
-        batAngle = minBatAngle;
+        batAngle = config.minBatAngle;
         batComponent.DisableBat();
         canSwingBat = true;
       }
@@ -159,26 +135,28 @@ namespace Test
 
     public void EnableBatter()
     {
-      // Debug.Log(this.gameObject.name + ": EnableBatter");
       this.transform.position = initialPosition;
       isPlayer = BattingManager.Instance.IsTop;
 
       // コライダーの状態を元に戻しておく（デッドボール発生する）
       playerCollider.enabled = true;
 
-      timeToSwingBat = 0.8f + Random.Range(-0.1f, 0.1f);
+      timeToSwingBat = NextCpuSwingDelay();
       timeToKeepSwinging = -1f;
       isCountingDownToSwing = false;
-      batAngle = minBatAngle;
+      batAngle = config.minBatAngle;
       batSwingVector = -1f;
-      prev_bx = 0f;
-      bx = 0f;
     }
 
     public void NotifyBallThrown(GameObject ball)
     {
       isCountingDownToSwing = true;
       this.ball = ball;
+    }
+
+    private float NextCpuSwingDelay()
+    {
+      return config.cpuSwingDelay + Random.Range(-config.cpuSwingDelayFlux, config.cpuSwingDelayFlux);
     }
 
     void OnCollisionEnter(Collision other)
@@ -203,12 +181,14 @@ namespace Test
 
     private void OnEnable()
     {
-      inputActions.Player.Enable();
+      InputService.BattingAPerformed += OnBattingA;
+      InputService.BattingACanceled += OnBattingACanceled;
     }
 
     private void OnDisable()
     {
-      inputActions.Player.Disable();
+      InputService.BattingAPerformed -= OnBattingA;
+      InputService.BattingACanceled -= OnBattingACanceled;
     }
   }
 }

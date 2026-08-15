@@ -36,13 +36,13 @@ namespace Test
     private bool isBatter;
     public bool IsBatter { get { return isBatter; } set { isBatter = value; } }
 
-    private float minRunningDistance = 0.05f;
-
     private Rigidbody runnerRigidbody;
-    public float runningSpeed = 10f;
+    private RunningConfig config;
 
     void Awake()
     {
+      config = GameConfig.Running;
+
       // 生成時は1塁（0）に向かい、1塁がフォースアウト
       distinationBaseNumber = 0;
       forceOutBaseNumber = 0;
@@ -67,10 +67,10 @@ namespace Test
     {
       var dist = BattingManager.Instance.bases[distinationBaseNumber].position - transform.position;
       var dist2d = new Vector3(dist.x, 0f, dist.z);
-      if (dist2d.sqrMagnitude >= minRunningDistance)
+      if (dist2d.sqrMagnitude >= config.minRunningDistance)
       {
         isRunning = true;
-        runnerRigidbody.linearVelocity = (dist2d.normalized * runningSpeed);
+        runnerRigidbody.linearVelocity = (dist2d.normalized * config.runningSpeed);
       }
       else
       {

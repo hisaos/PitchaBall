@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Test
@@ -10,17 +8,26 @@ namespace Test
     public Camera FieldCamera;
     private FieldCamera fieldCamera;
 
-    public static GameObject Instance;
+    public static CameraManager Instance { get; private set; }
 
-    void Start()
+    void Awake()
     {
-      if (Instance == null) Instance = this.gameObject;
-      MainCamera.enabled = true;
-      FieldCamera.enabled = false;
+      if (Instance != null && Instance != this)
+      {
+        Destroy(this.gameObject);
+        return;
+      }
+      Instance = this;
       fieldCamera = FieldCamera.GetComponent<FieldCamera>();
     }
 
-    // カメラを切り替えるメッセージハンドラ    
+    void Start()
+    {
+      MainCamera.enabled = true;
+      FieldCamera.enabled = false;
+    }
+
+    // カメラを切り替える。targetを渡すとFieldCameraがそれを追跡する
     public void SwitchCamera(bool isMain, Transform target)
     {
       MainCamera.enabled = isMain;

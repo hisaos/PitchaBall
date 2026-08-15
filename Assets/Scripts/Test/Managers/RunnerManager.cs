@@ -1,7 +1,5 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace Test
 {
@@ -9,10 +7,7 @@ namespace Test
   {
     public static RunnerManager Instance;
 
-    private InputActions inputActions;
-
     private Vector2 stickVector;
-    private const float runningDirectionFlux = 0.2f;
     private int runningCommandNum;
 
     private List<Runner> runners;
@@ -28,37 +23,33 @@ namespace Test
     public bool IsRunning { get { return isRunning; } private set { isRunning = value; } }
     private bool isPlayer;
 
+    private RunningConfig config;
+
     void Awake()
     {
       if (Instance == null) Instance = this;
-
-      inputActions = new InputActions();
-
+      config = GameConfig.Running;
       isPlayer = true;
+    }
 
-      inputActions.Player.A.performed += (context) =>
+    // 帰塁コマンド（Aボタン）
+    private void OnCommandA()
+    {
+      if (runners == null) return;
+      foreach (var r in runners)
       {
-        foreach (var r in runners)
-        {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => receiver.ReturnBase(runningCommandNum)
-          );
-        }
-      };
+        if (r) r.ReturnBase(runningCommandNum);
+      }
+    }
 
-      inputActions.Player.B.performed += (context) =>
+    // 進塁コマンド（Bボタン）
+    private void OnCommandB()
+    {
+      if (runners == null) return;
+      foreach (var r in runners)
       {
-        foreach (var r in runners)
-        {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => receiver.ProceedBase(runningCommandNum)
-          );
-        }
-      };
+        if (r) r.ProceedBase(runningCommandNum);
+      }
     }
 
     void Update()
@@ -71,7 +62,8 @@ namespace Test
       isRunning = false;
       foreach (var r in runners) isRunning |= r.IsRunning;
 
-      stickVector = inputActions.Player.Move.ReadValue<Vector2>();
+      // 打席中でもインプレイ中でも走塁コマンドを受け付ける（無効なマップはゼロを返す）
+      stickVector = InputService.BattingMove + InputService.FieldingMove;
 
       if (isPlayer)
       {
@@ -79,15 +71,12 @@ namespace Test
         var x = stickVector.x;
         var y = stickVector.y;
 
-        if (x >= runningDirectionFlux) runningCommandNum = 0;
-        else if (x <= -runningDirectionFlux) runningCommandNum = 2;
-        else if (y >= runningDirectionFlux) runningCommandNum = 1;
-        else if (y <= -runningDirectionFlux) runningCommandNum = 3;
+        if (x >= config.runningDirectionFlux) runningCommandNum = 0;
+        else if (x <= -config.runningDirectionFlux) runningCommandNum = 2;
+        else if (y >= config.runningDirectionFlux) runningCommandNum = 1;
+        else if (y <= -config.runningDirectionFlux) runningCommandNum = 3;
         else runningCommandNum = -1;
-
-        // Debug.Log("x: " + x + " y: " + y + " rc: " + runningCommandNum);
       }
-
     }
 
     // 打者の位置にランナーを出す
@@ -99,7 +88,7 @@ namespace Test
 
     public void ClearRunner()
     {
-      foreach (var r in runners)
+      foreach (var r in FindObjectsByType<Runner>())
       {
         Destroy(r.gameObject);
       }
@@ -108,56 +97,16 @@ namespace Test
     // ランナーにアウトを通知（多分後で消す）
     public void NotifyRunnerOut(int type, int baseNum)
     {
-      var runners = new List<Runner>(FindObjectsByType<Runner>());
-      if (type == 0)
+      foreach (var r in FindObjectsByType<Runner>())
       {
-        // アウト
-        foreach (var r in runners)
+        switch (type)
         {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => r.NotifyOut()
-          );
+          case 0: r.NotifyOut(); break;                // アウト
+          case 1: r.NotifyFlyOut(); break;            // フライアウト
+          case 2: r.NotifyForceOut(baseNum); break;   // フォースアウト
+          case 3: r.NotifyTouchupOut(baseNum); break; // タッチアップのアウト
         }
       }
-      else if (type == 1)
-      {
-        // フライアウト
-        foreach (var r in runners)
-        {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => r.NotifyFlyOut()
-          );
-        }
-      }
-      else if (type == 2)
-      {
-        // フォースアウト
-        foreach (var r in runners)
-        {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => r.NotifyForceOut(baseNum)
-          );
-        }
-      }
-      else if (type == 3)
-      {
-        // タッチアップのアウト
-        foreach (var r in runners)
-        {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => r.NotifyTouchupOut(baseNum)
-          );
-        }
-      }
-
     }
 
     // デッドボール・四球で進塁させる用
@@ -168,14 +117,9 @@ namespace Test
       var index = -1;
       foreach (var r in runners)
       {
-        // Debug.Log("runner parking: " + r.ParkingBaseNumber);
         if (r.ParkingBaseNumber == index)
         {
-          ExecuteEvents.Execute<IRunnerMessageHandler>(
-            target: r.gameObject,
-            eventData: null,
-            functor: (receiver, eventData) => r.ProceedBase(3)
-          );
+          r.ProceedBase(3);
           index++;
         }
         else break;
@@ -185,26 +129,16 @@ namespace Test
     // エンタイトルツーベース・ホームランで進塁させる用
     public void ProceedRunnersEntitled(int numBases)
     {
-      runners = runnersAtPitch;
-      if (runnerAtBat)
-      {
-        Debug.Log("Added runner at bat");
-        runners.Add(runnerAtBat);
-      }
+      // キャッシュを直接使わずコピーし、破棄済みランナーを除外する
+      var targets = runnersAtPitch != null ? new List<Runner>(runnersAtPitch) : new List<Runner>();
+      if (runnerAtBat && !targets.Contains(runnerAtBat)) targets.Add(runnerAtBat);
+      targets.RemoveAll(r => r == null);
 
-      foreach (var r in runners)
+      foreach (var r in targets)
       {
-        ExecuteEvents.Execute<IRunnerMessageHandler>(
-          target: r.gameObject,
-          eventData: null,
-          functor: (receiver, eventData) => 
-          {
-            r.IsBatter = false;
-            r.StartingBaseNumber = r.StartingBaseNumber + numBases;
-          }
-        );
+        r.IsBatter = false;
+        r.StartingBaseNumber = r.StartingBaseNumber + numBases;
       }
-
     }
 
     // バッターランナーのキャッシュを取る
@@ -219,26 +153,21 @@ namespace Test
       runnersAtPitch = new List<Runner>(FindObjectsByType<Runner>());
     }
 
-    public void ResetRunnersAtBat()
     // 打撃にカメラを戻す時にランナー全員にリセットを掛ける
+    public void ResetRunnersAtBat()
     {
       runners = new List<Runner>(FindObjectsByType<Runner>());
-      foreach (var r in runners)
-      {
-        ExecuteEvents.Execute<IRunnerMessageHandler>(
-          target: r.gameObject,
-          eventData: null,
-          functor: (receiver, eventData) => r.ResetAtBat()
-        );
-      }
+      foreach (var r in runners) r.ResetAtBat();
     }
 
     // 後続のランナーで塁が埋まってるかのクエリ
     public int QueryChasingRunners(int startingBaseNumber)
     {
+      if (runners == null) return -1;
       var index = startingBaseNumber;
       foreach (var r in runners)
       {
+        if (!r) continue;
         // 自分は必ずrunnersにいるのでそこまでリストを繰る
         if (r.StartingBaseNumber > index) continue;
         else
@@ -254,39 +183,29 @@ namespace Test
 
     public void NotifyRunnersFair()
     {
-      var runners = FindObjectsByType<Runner>();
-      foreach (var r in runners)
-      {
-        ExecuteEvents.Execute<IRunnerMessageHandler>(
-          target: r.gameObject,
-          eventData: null,
-          functor: (receiver, eventData) => r.NotifyFair()
-        );
-      }
+      foreach (var r in FindObjectsByType<Runner>()) r.NotifyFair();
     }
 
     public void DisnotifyRunnersFair()
     {
-      var runners = FindObjectsByType<Runner>();
-      foreach (var r in runners)
-      {
-        ExecuteEvents.Execute<IRunnerMessageHandler>(
-          target: r.gameObject,
-          eventData: null,
-          functor: (receiver, eventData) => r.DisnotifyFair()
-        );
-      }
+      foreach (var r in FindObjectsByType<Runner>()) r.DisnotifyFair();
     }
 
     private void OnEnable()
     {
-      inputActions.Player.Enable();
+      // 走者コマンドは打席中（盗塁・帰塁）とインプレイ中の両方で受け付ける
+      InputService.BattingAPerformed += OnCommandA;
+      InputService.BattingBPerformed += OnCommandB;
+      InputService.FieldingAPerformed += OnCommandA;
+      InputService.FieldingBPerformed += OnCommandB;
     }
 
     private void OnDisable()
     {
-      inputActions.Player.Disable();
+      InputService.BattingAPerformed -= OnCommandA;
+      InputService.BattingBPerformed -= OnCommandB;
+      InputService.FieldingAPerformed -= OnCommandA;
+      InputService.FieldingBPerformed -= OnCommandB;
     }
-
   }
 }

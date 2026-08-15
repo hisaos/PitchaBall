@@ -74,10 +74,19 @@ namespace Test
     // 塁
     public Transform[] bases = new Transform[4];
 
+    void Awake()
+    {
+      // 他クラスのAwake/Startから参照されるため、Awakeで確定させる
+      if (Instance != null && Instance != this)
+      {
+        Destroy(this.gameObject);
+        return;
+      }
+      Instance = this;
+    }
+
     void Start()
     {
-      if (Instance == null) Instance = this;
-
       isTop = true;
       isPitched = false;
       isBatSwung = false;
@@ -206,11 +215,10 @@ namespace Test
       isBallHit = false;
 
       // カメラをMainCameraに切り替え
-      ExecuteEvents.Execute<ICameraManagerMessageHandler>(
-        target: CameraManager.Instance,
-        eventData: null,
-        functor: (receiver, eventData) => receiver.SwitchCamera(true, null)
-      );
+      CameraManager.Instance.SwitchCamera(true, null);
+
+      // 入力コンテキストを打席（投手・打者）に戻す
+      InputService.SetPhase(InputPhase.AtBat);
 
       // ボールのバウンド判定をリセット
       isBallBounded = false;

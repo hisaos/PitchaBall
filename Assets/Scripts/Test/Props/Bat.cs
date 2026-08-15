@@ -7,8 +7,6 @@ namespace Test
 {
   public class Bat : MonoBehaviour
   {
-    public float batterPower { get; set; }
-
     private Collider batCollider;
 
     private GameObject pitcher;
@@ -41,24 +39,24 @@ namespace Test
         ballRigidbody.linearVelocity = Vector3.zero;
         ballRigidbody.useGravity = true;
 
-        // バットを一時的に無効化（1.5秒後復活）
-        batCollider.enabled = false;
-        Invoke("EnableBat", 1.5f);
+        var config = GameConfig.Batting;
 
-        // otherとのコンタクト点よりボールの方が前にあるなら、ボール - コンタクト点の位置の向きに飛ばすと前に飛ぶ
-        // sweetspotからの距離によってパワーと向きを変える
+        // バットを一時的に無効化（batCooldown秒後復活）
+        batCollider.enabled = false;
+        Invoke(nameof(EnableBat), config.batCooldown);
+
+        // sweetspotからの距離によってパワーと向き（打球の上がり方）を変える
+        // ゼロ除算・極端な打ち上げを防ぐためクランプする
         var dist = Vector3.Distance(ballTransform.position, sweetspot.position);
-        // Debug.Log("Distance to sweetspot: " + dist);
+        var liftFactor = Mathf.Clamp(baseDistanceToSweetspot / Mathf.Max(dist, 0.01f), config.minLiftFactor, config.maxLiftFactor);
         var batAngle = batPivotTransform.localEulerAngles.y;
-        // Debug.Log("BatAngle: " + batAngle);
-        ballRigidbody.AddForce(new Vector3(-Mathf.Sin(batAngle * deg2rad), 1f / (dist / baseDistanceToSweetspot), -Mathf.Cos(batAngle * deg2rad)) * batterPower, ForceMode.Impulse);
+        ballRigidbody.AddForce(new Vector3(-Mathf.Sin(batAngle * deg2rad), liftFactor, -Mathf.Cos(batAngle * deg2rad)) * config.power, ForceMode.Impulse);
 
         // カメラをFieldCameraに切り替え
-        ExecuteEvents.Execute<ICameraManagerMessageHandler>(
-          target: CameraManager.Instance,
-          eventData: null,
-          functor: (receiver, eventData) => receiver.SwitchCamera(false, ballTransform)
-        );
+        CameraManager.Instance.SwitchCamera(false, ballTransform);
+
+        // 入力コンテキストをインプレイ（野手・走者）に切り替え
+        InputService.SetPhase(InputPhase.InPlay);
 
         // ボールが打たれたことを伝える
         BattingManager.Instance.IsBallHit = true;

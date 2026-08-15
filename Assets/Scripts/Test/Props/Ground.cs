@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Test
@@ -8,96 +6,78 @@ namespace Test
   {
     void OnCollisionEnter(Collision other)
     {
-      if (other.gameObject.CompareTag("Ball"))
+      if (!other.gameObject.CompareTag("Ball")) return;
+
+      // 判定済みなら何もしない
+      if (BattingManager.Instance.IsBallBounded) return;
+
+      // グラウンドにボールが触れた時点でバウンド判定
+      BattingManager.Instance.IsBallBounded = true;
+
+      switch (this.gameObject.tag)
       {
-        var label = this.gameObject.tag;
-
-        // 判定済みなら何もしない
-        if (BattingManager.Instance.IsBallBounded) return;
-
-        // グラウンドにボールが触れた時点でバウンド判定
-        BattingManager.Instance.IsBallBounded = true;
-
-        if (label.Equals("Fair"))
-        {
+        case "Fair":
           BattingManager.Instance.SetJudgeText("ヒット");
           BattingManager.Instance.ResetCount();
           RunnerManager.Instance.NotifyRunnersFair();
-        }
-        if (label.Equals("Score"))
-        {
+          break;
+
+        case "Score":
+          // ホームラン
           BattingManager.Instance.SetJudgeText("はいった");
-          // ホームランは戻す
           BattingManager.Instance.TriggerReturn();
           BattingManager.Instance.ResetCount();
           RunnerManager.Instance.NotifyRunnersFair();
           BattingManager.Instance.ProceedRunnerEntitled(4);
-        }
-        if (label.Equals("Foul"))
-        {
-          BattingManager.Instance.SetJudgeText("ファール");
-          // ファール時はボールデッド
-          BattingManager.Instance.IsBallPlaying = false;
-          // ファールは戻す
-          BattingManager.Instance.TriggerReturn();
-          BattingManager.Instance.CountStrike(true);
-        }
+          break;
 
-        if (label.Equals("Strike"))
-        {
+        case "Foul":
+          JudgeFoul();
+          break;
+
+        case "Strike":
           if (BattingManager.Instance.IsBallHit)
           {
             // ボールにかすってたらファール
-            BattingManager.Instance.SetJudgeText("ファール");
-            // ファール時はボールデッド
-            BattingManager.Instance.IsBallPlaying = false;
-            // ファールは戻す
-            BattingManager.Instance.TriggerReturn();
-            BattingManager.Instance.CountStrike(true);
+            JudgeFoul();
           }
           else
           {
-            BattingManager.Instance.SetJudgeText("ストライク");
-            // ストライクは戻す
-            BattingManager.Instance.TriggerReturn();
-            BattingManager.Instance.CountStrike(false);
+            JudgeStrike();
             Destroy(other.gameObject);
           }
-        }
-        if (label.Equals("Far"))
-        {
-          if (BattingManager.Instance.IsBallHit)
-          {
-            // ボールにかすってたらファール
-            BattingManager.Instance.SetJudgeText("ファール");
-            // ファール時はボールデッド
-            BattingManager.Instance.IsBallPlaying = false;
-            // ファールは戻す
-            BattingManager.Instance.TriggerReturn();
-            BattingManager.Instance.CountStrike(true);
-          }
-          else
-          {
-            if (BattingManager.Instance.IsBatSwung)
-            {
-              BattingManager.Instance.SetJudgeText("ストライク");
-              // ストライクは戻す
-              BattingManager.Instance.TriggerReturn();
-              BattingManager.Instance.CountStrike(false);
-            }
-            else
-            {
-              BattingManager.Instance.SetJudgeText("ボール");
-              // ボールは戻す
-              BattingManager.Instance.TriggerReturn();
-              BattingManager.Instance.CountBall();
-            }
-          }
+          break;
 
+        case "Far":
+          if (BattingManager.Instance.IsBallHit) JudgeFoul();       // かすってたらファール
+          else if (BattingManager.Instance.IsBatSwung) JudgeStrike(); // 空振り
+          else JudgeBall();
           Destroy(other.gameObject);
-        }
+          break;
       }
+    }
 
+    private void JudgeFoul()
+    {
+      BattingManager.Instance.SetJudgeText("ファール");
+      // ファール時はボールデッド
+      BattingManager.Instance.IsBallPlaying = false;
+      BattingManager.Instance.TriggerReturn();
+      BattingManager.Instance.CountStrike(true);
+    }
+
+    private void JudgeStrike()
+    {
+      BattingManager.Instance.SetJudgeText("ストライク");
+      BattingManager.Instance.TriggerReturn();
+      BattingManager.Instance.CountStrike(false);
+    }
+
+    private void JudgeBall()
+    {
+      BattingManager.Instance.SetJudgeText("ボール");
+      BattingManager.Instance.TriggerReturn();
+      BattingManager.Instance.CountBall();
     }
   }
 }
