@@ -31,6 +31,10 @@ namespace Test
 
     private FieldingConfig config;
 
+    // CPU守備用
+    private float holdTime;      // ボールを持ってからの時間
+    private float noTargetTime;  // 追うボールが無い時間（それた送球を拾いに行く判断用）
+
     void Awake()
     {
       config = GameConfig.Fielding;
@@ -40,6 +44,8 @@ namespace Test
       isCoveringBase = false;
 
       fielderRigidbody = GetComponent<Rigidbody>();
+
+      PlayerAnimator.Attach(gameObject, PlayerRole.Fielder);
     }
 
     private void OnFieldingA()
@@ -67,6 +73,7 @@ namespace Test
     void FixedUpdate()
     {
       if (!isMoving) return;
+      if (!isPlayer && hasBall && HandleBallByCpu()) return;
 
       if (isCoveringBase)
       {
@@ -106,7 +113,101 @@ namespace Test
           var direction = (targetBall.transform.position - transform.position).normalized;
           fielderRigidbody.linearVelocity = new Vector3(direction.x, 0f, direction.z) * config.moveSpeed;
         }
+        else
+        {
+          // 追うものが無ければ止まる。送球がそれて誰も捕っていなければ拾いに行く
+          fielderRigidbody.linearVelocity = Vector3.zero;
+          var bm = BattingManager.Instance;
+          noTargetTime = bm.IsBallPlaying && !bm.IsDeadBall ? noTargetTime + Time.fixedDeltaTime : 0f;
+          if (noTargetTime > config.cpuLooseBallDelay)
+          {
+            noTargetTime = 0f;
+            targetBall = GameObject.FindGameObjectWithTag("Ball");
+          }
+        }
       }
+    }
+
+    // ---- CPU守備: 捕ったあとの判断 ----
+
+    // trueなら、このステップの移動処理は済んでいる
+    private bool HandleBallByCpu()
+    {
+      holdTime += Time.fixedDeltaTime;
+      var target = BattingManager.Instance.IsDeadBall ? -1 : ChooseOutBase();
+      // 塁に入っている（向かっている）なら通常の塁カバー処理に任せる
+      if (target < 0 || holdTime < config.cpuThrowDelay || (isCoveringBase && coveringBaseNumber == target))
+      {
+        return StandUnlessCovering();
+      }
+
+      var receiver = FindCoverer(target);
+      var distance = DistanceToBase(target);
+      if (!receiver || distance < 1.8f)
+      {
+        // 誰もいない塁か、すぐ近くなら自分で踏む
+        if (receiver) receiver.isCoveringBase = false;
+        isCoveringBase = true;
+        coveringBaseNumber = target;
+        return false;
+      }
+
+      // 受け手が塁に着くまで待ってから投げる
+      if (receiver.DistanceToBase(target) > 0.5f) return StandUnlessCovering();
+      ThrowToBase(target, true);
+      return StandUnlessCovering();
+    }
+
+    private bool StandUnlessCovering()
+    {
+      if (isCoveringBase) return false;
+      fielderRigidbody.linearVelocity = Vector3.zero;
+      return true;
+    }
+
+    // 走者より先にボールを届けられる塁のうち、一番先の塁。無ければ-1
+    private int ChooseOutBase()
+    {
+      var best = -1;
+      var runSpeed = GameConfig.Running.runningSpeed;
+      foreach (var r in FindObjectsByType<Runner>())
+      {
+        if (r.IsOut) continue;
+        var b = r.ForceOutBaseNumber >= 0 ? r.ForceOutBaseNumber : r.TouchupOutBaseNumber;
+        if (b <= best || b > 3) continue;
+
+        var toBase = config.baseCoverPositions[b] - r.transform.position;
+        toBase.y = 0f;
+        // その塁に向かっていない走者は間に合わない扱い
+        var runnerTime = r.DistinationBaseNumber == b ? toBase.magnitude / runSpeed : 99f;
+
+        var distance = DistanceToBase(b);
+        var ballTime = distance / config.moveSpeed;
+        if (FindCoverer(b)) ballTime = Mathf.Min(ballTime, distance / ThrowSpeed + 0.2f);
+        if (ballTime < runnerTime) best = b;
+      }
+      return best;
+    }
+
+    private Fielder FindCoverer(int baseNumber)
+    {
+      foreach (var f in FindObjectsByType<Fielder>())
+      {
+        if (f != this && f.isCoveringBase && f.coveringBaseNumber == baseNumber) return f;
+      }
+      return null;
+    }
+
+    private float DistanceToBase(int baseNumber)
+    {
+      var d = config.baseCoverPositions[baseNumber] - transform.position;
+      d.y = 0f;
+      return d.magnitude;
+    }
+
+    private float ThrowSpeed
+    {
+      get { return config.throwForce / Mathf.Max(ball.GetComponent<Rigidbody>().mass, 0.01f); }
     }
 
     // 送球・塁カバーに歩いていく方向を決める
@@ -122,21 +223,40 @@ namespace Test
       else throwDirection = 0;
     }
 
+    // 送球した瞬間に通知（引数は送球方向、見た目のアニメ用）
+    public event System.Action<Vector3> Thrown;
+
     private void ExecuteThrow()
+    {
+      ThrowToBase(throwDirection, false);
+    }
+
+    // arc: 途中で落ちないよう山なりに投げる（CPU用）
+    private void ThrowToBase(int baseNumber, bool arc)
     {
       var b = Instantiate(ball);
       hasBall = false;
 
       // ボールを飛ばす方向を決める
-      var directionVector = (config.baseCoverPositions[throwDirection] - transform.position).normalized;
+      var directionVector = (config.baseCoverPositions[baseNumber] - transform.position).normalized;
       b.transform.localPosition = this.transform.position + directionVector;
-      b.GetComponent<Rigidbody>().AddForce(directionVector * config.throwForce, ForceMode.Impulse);
+      var ballRigidbody = b.GetComponent<Rigidbody>();
+      ballRigidbody.AddForce(directionVector * config.throwForce, ForceMode.Impulse);
+      if (arc)
+      {
+        // 塁に着く時にちょうど同じ高さへ戻る上向きの速度
+        var flight = Mathf.Max(0f, DistanceToBase(baseNumber) - 1f) / ThrowSpeed;
+        ballRigidbody.AddForce(-Physics.gravity * (flight * 0.5f * ballRigidbody.mass), ForceMode.Impulse);
+      }
 
       // FieldCameraの追跡対象を投げたボールにする
       CameraManager.Instance.SwitchCamera(false, b.transform);
 
       // ボールインプレイのフラグを立てる
       BattingManager.Instance.IsBallPlaying = true;
+
+      Thrown?.Invoke(directionVector);
+      GameAudio.Play(Sfx.Throw);
     }
 
     void OnCollisionEnter(Collision other)
@@ -148,6 +268,8 @@ namespace Test
 
         // ボールを持っているフラグを建てる
         hasBall = true;
+        GameAudio.Play(Sfx.Catch);
+        holdTime = 0f;
 
         // 全野手の打球ターゲットを消す
         foreach (var f in FindObjectsByType<Fielder>())
@@ -160,6 +282,7 @@ namespace Test
           // フライアウト
           // バウンド判定つける
           BattingManager.Instance.IsBallBounded = true;
+          BattingManager.Instance.MarkAtBatEnded();
 
           // アウトの処理
           RunnerManager.Instance.NotifyRunnerOut(1, -1);
@@ -170,6 +293,7 @@ namespace Test
             r.NotifyForceOutBaseNumber();
             r.NotifyTouchupOutBaseNumber();
           }
+          RunnerManager.Instance.CpuReturnAll();
         }
 
         // FieldCameraの追跡対象をこのFielderにする
@@ -225,6 +349,7 @@ namespace Test
     public void EnableFielderMove()
     {
       isMoving = true;
+      noTargetTime = 0f;
     }
 
     // 追わなくなる時のメッセージハンドラ

@@ -17,6 +17,7 @@ namespace Test
       switch (this.gameObject.tag)
       {
         case "Fair":
+          BattingManager.Instance.MarkAtBatEnded();
           BattingManager.Instance.SetJudgeText("ヒット");
           BattingManager.Instance.ResetCount();
           RunnerManager.Instance.NotifyRunnersFair();
@@ -24,6 +25,7 @@ namespace Test
 
         case "Score":
           // ホームラン
+          BattingManager.Instance.MarkAtBatEnded();
           BattingManager.Instance.SetJudgeText("はいった");
           BattingManager.Instance.TriggerReturn();
           BattingManager.Instance.ResetCount();
@@ -59,6 +61,7 @@ namespace Test
 
     private void JudgeFoul()
     {
+      BattingManager.Instance.IsDeadBall = true;
       BattingManager.Instance.SetJudgeText("ファール");
       // ファール時はボールデッド
       BattingManager.Instance.IsBallPlaying = false;

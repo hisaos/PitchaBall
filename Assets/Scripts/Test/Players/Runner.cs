@@ -33,6 +33,11 @@ namespace Test
     private bool isRunning;
     public bool IsRunning { get { return isRunning; } private set { isRunning = value; } }
 
+    // アウトになった（Destroyはフレーム末なので、それまでの二重カウントを防ぐ）
+    private bool isOut;
+    public bool IsOut { get { return isOut; } }
+    public bool IsFair { get { return isFair; } }
+
     private bool isBatter;
     public bool IsBatter { get { return isBatter; } set { isBatter = value; } }
 
@@ -61,6 +66,8 @@ namespace Test
       isRunning = true;
 
       runnerRigidbody = GetComponent<Rigidbody>();
+
+      PlayerAnimator.Attach(gameObject, PlayerRole.Runner);
     }
 
     void FixedUpdate()
@@ -95,6 +102,8 @@ namespace Test
 
     private void HomeIn()
     {
+      if (isOut) return;
+      isOut = true; // 以後の判定から外す
       BattingManager.Instance.CountScore();
       Destroy(this.gameObject);
     }
@@ -119,7 +128,7 @@ namespace Test
     public void ReturnBase(int commandNum)
     {
       // ホームにいてもまだホームインしてないなら戻れる
-      if (parkingBaseNumber > 0 && parkingBaseNumber <= 3)
+      if (parkingBaseNumber >= 0 && parkingBaseNumber <= 3)
       {
         // 全員帰塁
         if (commandNum >= 3) distinationBaseNumber = parkingBaseNumber;
@@ -131,6 +140,8 @@ namespace Test
     // ランナーの状態をリセット
     public void ResetAtBat()
     {
+      if (isOut) return;
+
       // エンタイトル・ホームランの後でホームを越えてたら得点にする
       if (startingBaseNumber > 2)
       {
@@ -149,7 +160,7 @@ namespace Test
       // 塁の上にいてリセットを受けるならバッターで無くなる
       isBatter = false;
       // フェア判定が付いていたら到達していた塁に戻す
-      if (isFair) startingBaseNumber = parkingBaseNumber;
+      if (isFair) startingBaseNumber = distinationBaseNumber = parkingBaseNumber = Mathf.Max(0, parkingBaseNumber);
       else parkingBaseNumber = distinationBaseNumber = startingBaseNumber;
 
       // タッチアップ状態を解除
@@ -167,14 +178,25 @@ namespace Test
     // アウトのメッセージ
     public void NotifyOut()
     {
+      // ボールデッド中（ファール・四死球・ホームラン・チェンジ後）はアウトにしない
+      if (isOut || BattingManager.Instance.IsDeadBall) return;
+      isOut = true;
       BattingManager.Instance.CountOut();
       BattingManager.Instance.SetJudgeText("アウト");
+      Destroy(this.gameObject);
+    }
+
+    // カウントせずに退場させる（チェンジ時）
+    public void Retire()
+    {
+      isOut = true;
       Destroy(this.gameObject);
     }
 
     // タッチアウトのメッセージ
     public void NotifyTouchOut()
     {
+      if (isOut || BattingManager.Instance.IsDeadBall) return;
       if (isRunning) NotifyOut();
       else BattingManager.Instance.SetJudgeText("セーフ");
     }
@@ -195,7 +217,9 @@ namespace Test
     // フォースアウトになる塁を通知される
     public void NotifyForceOutBaseNumber()
     {
-      forceOutBaseNumber = RunnerManager.Instance.QueryChasingRunners(startingBaseNumber);
+      // もう次の塁に着いているなら、あとからフォースアウトにはならない
+      forceOutBaseNumber = parkingBaseNumber > startingBaseNumber
+        ? -1 : RunnerManager.Instance.QueryChasingRunners(startingBaseNumber);
     }
 
     // タッチアップアウトのメッセージ

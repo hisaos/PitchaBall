@@ -16,6 +16,8 @@ MonoBehaviour:
   throwForce: 0.8
   throwDirectionFlux: 0.2
   minCoverDistance: 0.05
+  cpuThrowDelay: 0.35
+  cpuLooseBallDelay: 1.5
   fielderPositions:
   - {x: 0, y: 1, z: 0}
   - {x: 0, y: 1, z: 9}

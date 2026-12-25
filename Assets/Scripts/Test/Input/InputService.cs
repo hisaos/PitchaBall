@@ -9,7 +9,7 @@ namespace Test
 
   // 入力の一元管理サービス。
   // InputActionsインスタンスを1つだけ保持し、フェーズに応じて
-  // Player(打席)/Fielding(インプレイ)のAction Mapを切り替える。
+  // 打席用/インプレイ用のAction Mapを切り替える。
   // 各クラスはイベントを購読するだけでよい。
   public static class InputService
   {
@@ -18,7 +18,7 @@ namespace Test
     public static event Action BattingACanceled;
     public static event Action BattingBPerformed;
 
-    // インプレイフェーズ（Fieldingマップ）
+    // インプレイフェーズ（Playerマップの複製）
     public static event Action FieldingAPerformed;
     public static event Action FieldingBPerformed;
 
@@ -64,7 +64,8 @@ namespace Test
       wrapper = new InputActions();
       var asset = wrapper.asset;
       battingMap = asset.FindActionMap("Player", throwIfNotFound: true);
-      fieldingMap = asset.FindActionMap("Fielding", throwIfNotFound: true);
+      // キー割り当ては打席中と共通なので、同じマップを複製して別々にON/OFFする
+      fieldingMap = battingMap.Clone();
       battingMoveAction = battingMap.FindAction("Move", throwIfNotFound: true);
       fieldingMoveAction = fieldingMap.FindAction("Move", throwIfNotFound: true);
 
@@ -82,6 +83,7 @@ namespace Test
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
+      fieldingMap?.Dispose();
       wrapper?.Dispose();
       wrapper = null;
       battingMap = null;

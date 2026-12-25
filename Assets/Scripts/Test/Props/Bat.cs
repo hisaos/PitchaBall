@@ -32,6 +32,10 @@ namespace Test
     {
       if (other.gameObject.CompareTag("Ball"))
       {
+        // ストライク等の判定が済んだ球には当たらない（判定と打球が両方起きるのを防ぐ）
+        if (BattingManager.Instance.IsBallBounded || BattingManager.Instance.IsBallHit) return;
+        GameAudio.Play(Sfx.Hit);
+
         // ボールを飛ばす
         var ballRigidbody = other.gameObject.GetComponent<Rigidbody>();
         var ballTransform = other.gameObject.transform;
@@ -76,7 +80,10 @@ namespace Test
           );
         }
 
-        // 既存のランナーにフォースアウトになる塁を通知した上で、走らせ始める
+        // バッターランナーを出す（フォースの判定に必要なので通知より先）
+        RunnerManager.Instance.InstantiateRunner();
+
+        // ランナーにフォースアウトになる塁を通知した上で、走らせ始める
         var runners = FindObjectsByType<Runner>();
         foreach (var r in runners)
         {
@@ -90,9 +97,6 @@ namespace Test
             }
           );
         }
-
-        // バッターランナーを出す
-        RunnerManager.Instance.InstantiateRunner();
       }
     }
 

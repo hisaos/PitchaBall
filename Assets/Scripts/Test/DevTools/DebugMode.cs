@@ -9,6 +9,7 @@ namespace Test
     private bool isOpen;
     private Rect windowRect = new Rect(20f, 20f, 380f, 560f);
     private Vector2 scroll;
+    private string uniformMessage;
 
     // FPS計測
     private float fpsTimer;
@@ -56,14 +57,14 @@ namespace Test
       // --- 状態表示 ---
       GUILayout.Label("--- 試合状態 ---");
       GUILayout.Label($"攻撃: {(bm.IsTop ? "1P" : "2P")}   スコア 1P:{bm.Score0} 2P:{bm.Score1}   残り:{bm.Remain}");
-      GUILayout.Label($"B:{bm.BallCount} S:{bm.StrikeCount} O:{bm.OutCount}");
+      GUILayout.Label($"B:{bm.BallCount} S:{bm.StrikeCount} O:{bm.OutCount}   打者: {bm.CurrentTeam + 1}P {bm.CurrentBatterSlot + 1}番");
       GUILayout.Label(
         $"IsPitched:{bm.IsPitched}  IsBallHit:{bm.IsBallHit}\n" +
         $"IsBallBounded:{bm.IsBallBounded}  IsBatSwung:{bm.IsBatSwung}\n" +
         $"IsBallPlaying:{bm.IsBallPlaying}  RunnerRunning:{(rm ? rm.IsRunning.ToString() : "-")}");
 
       GUILayout.Label("--- ランナー ---");
-      var runners = FindObjectsByType<Runner>(FindObjectsSortMode.None);
+      var runners = FindObjectsByType<Runner>();
       if (runners.Length == 0) GUILayout.Label("（なし）");
       foreach (var r in runners)
       {
@@ -116,6 +117,20 @@ namespace Test
       if (GUILayout.Button("次の打席へ")) bm.TriggerReturn();
       if (GUILayout.Button("ボール消去")) Destroy(GameObject.FindGameObjectWithTag("Ball"));
       GUILayout.EndHorizontal();
+
+      if (GUILayout.Button("最終回にする")) bm.Remain = 1;
+      GUILayout.BeginHorizontal();
+      GUILayout.Label("効果音の音量", GUILayout.Width(90f));
+      GameAudio.Volume = GUILayout.HorizontalSlider(GameAudio.Volume, 0f, 1f);
+      GUILayout.EndHorizontal();
+
+      GUILayout.Label("--- 選手モデル ---");
+      GUILayout.BeginHorizontal();
+      if (GUILayout.Button("1Pユニフォーム切替")) uniformMessage = "1P: " + UniformPalettes.CyclePreset(0);
+      if (GUILayout.Button("2Pユニフォーム切替")) uniformMessage = "2P: " + UniformPalettes.CyclePreset(1);
+      GUILayout.EndHorizontal();
+      if (!string.IsNullOrEmpty(uniformMessage)) GUILayout.Label(uniformMessage);
+      PlayerAnimator.ModelsVisible = GUILayout.Toggle(PlayerAnimator.ModelsVisible, "ちびキャラ表示（OFFで当たり判定のカプセル表示）");
 
       GUILayout.Space(4f);
       if (GUILayout.Button("応援歌エディタを開く (F2)"))

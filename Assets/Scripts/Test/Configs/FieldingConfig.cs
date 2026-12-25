@@ -12,6 +12,10 @@ namespace Test
     public float throwDirectionFlux = 0.2f; // 送球方向選択時のスティックあそび
     public float minCoverDistance = 0.05f;  // 塁にスナップする距離（sqrMagnitude）
 
+    [Header("CPU守備")]
+    public float cpuThrowDelay = 0.35f;     // 捕ってから投げるまでの時間（秒）
+    public float cpuLooseBallDelay = 1.5f;  // 送球がそれた時、拾いに行くまでの時間（秒）
+
     [Header("守備位置(1-9に対応)")]
     public List<Vector3> fielderPositions = new List<Vector3>
     {

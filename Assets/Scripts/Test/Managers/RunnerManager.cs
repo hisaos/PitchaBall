@@ -21,7 +21,6 @@ namespace Test
     public GameObject runnerPrefab;
     private bool isRunning;
     public bool IsRunning { get { return isRunning; } private set { isRunning = value; } }
-    private bool isPlayer;
 
     private RunningConfig config;
 
@@ -29,13 +28,13 @@ namespace Test
     {
       if (Instance == null) Instance = this;
       config = GameConfig.Running;
-      isPlayer = true;
     }
 
     // 帰塁コマンド（Aボタン）
     private void OnCommandA()
     {
-      if (runners == null) return;
+      // 走者を操作できるのは攻撃中だけ（守備中のボタンでCPUの走者を動かさない）
+      if (runners == null || !BattingManager.Instance.IsTop) return;
       foreach (var r in runners)
       {
         if (r) r.ReturnBase(runningCommandNum);
@@ -45,7 +44,7 @@ namespace Test
     // 進塁コマンド（Bボタン）
     private void OnCommandB()
     {
-      if (runners == null) return;
+      if (runners == null || !BattingManager.Instance.IsTop) return;
       foreach (var r in runners)
       {
         if (r) r.ProceedBase(runningCommandNum);
@@ -65,7 +64,9 @@ namespace Test
       // 打席中でもインプレイ中でも走塁コマンドを受け付ける（無効なマップはゼロを返す）
       stickVector = InputService.BattingMove + InputService.FieldingMove;
 
-      if (isPlayer)
+      UpdateCpuRunners();
+
+      if (BattingManager.Instance.IsTop)
       {
         // 方向を決める
         var x = stickVector.x;
@@ -90,7 +91,7 @@ namespace Test
     {
       foreach (var r in FindObjectsByType<Runner>())
       {
-        Destroy(r.gameObject);
+        r.Retire();
       }
     }
 
@@ -132,7 +133,7 @@ namespace Test
       // キャッシュを直接使わずコピーし、破棄済みランナーを除外する
       var targets = runnersAtPitch != null ? new List<Runner>(runnersAtPitch) : new List<Runner>();
       if (runnerAtBat && !targets.Contains(runnerAtBat)) targets.Add(runnerAtBat);
-      targets.RemoveAll(r => r == null);
+      targets.RemoveAll(r => r == null || r.IsOut);
 
       foreach (var r in targets)
       {
@@ -160,25 +161,64 @@ namespace Test
       foreach (var r in runners) r.ResetAtBat();
     }
 
-    // 後続のランナーで塁が埋まってるかのクエリ
+    // 後ろの塁がバッターまで全部詰まっているかのクエリ。詰まっていれば次の塁がフォースアウトになる
     public int QueryChasingRunners(int startingBaseNumber)
     {
-      if (runners == null) return -1;
-      var index = startingBaseNumber;
+      var all = FindObjectsByType<Runner>();
+      for (var b = startingBaseNumber - 1; b >= -1; b--)
+      {
+        var occupied = false;
+        foreach (var r in all) occupied |= !r.IsOut && r.StartingBaseNumber == b;
+        if (!occupied) return -1;
+      }
+      return startingBaseNumber + 1;
+    }
+
+    // ---- CPUの走塁 ----
+
+    // フライを捕られたら元の塁に戻る
+    public void CpuReturnAll()
+    {
+      if (BattingManager.Instance.IsTop) return;
+      foreach (var r in FindObjectsByType<Runner>()) if (!r.IsOut) r.ReturnBase(3);
+    }
+
+    // ボールが転がっている間、余裕があれば次の塁を狙う
+    private void UpdateCpuRunners()
+    {
+      var bm = BattingManager.Instance;
+      if (bm.IsTop || bm.IsDeadBall || !bm.IsBallHit || !bm.IsBallBounded || !bm.IsBallPlaying) return;
+      var ballObject = GameObject.FindGameObjectWithTag("Ball");
+      if (!ballObject) return;
+      var ballPos = ballObject.transform.position;
+
+      var nearest = float.MaxValue;
+      foreach (var f in FindObjectsByType<Fielder>()) nearest = Mathf.Min(nearest, Flat(f.transform.position - ballPos));
+
+      var fielding = GameConfig.Fielding;
+      var throwSpeed = fielding.throwForce / Mathf.Max(ballObject.GetComponent<Rigidbody>().mass, 0.01f);
       foreach (var r in runners)
       {
-        if (!r) continue;
-        // 自分は必ずrunnersにいるのでそこまでリストを繰る
-        if (r.StartingBaseNumber > index) continue;
-        else
-        {
-          // 途中で番号が飛んでたらフォースアウトではない
-          if (r.StartingBaseNumber != index) return -1;
-          else index--;
-        }
+        if (!r || r.IsOut || !r.IsFair || r.IsRunning) continue;
+        var here = r.ParkingBaseNumber;
+        if (here < 0 || here > 2) continue;
+        var next = here + 1;
+
+        var blocked = false;
+        foreach (var o in runners) blocked |= o && o != r && !o.IsOut && next < 3 && o.DistinationBaseNumber == next;
+        if (blocked) continue;
+
+        var nextPos = bm.bases[next].position;
+        var ballTime = nearest / fielding.moveSpeed + fielding.cpuThrowDelay + Flat(nextPos - ballPos) / throwSpeed;
+        var runTime = Flat(nextPos - bm.bases[here].position) / config.runningSpeed;
+        if (ballTime > runTime * 1.15f) r.ProceedBase(3);
       }
-      // 最後まで繰れたらフォースアウトを今いる次の塁に設定する
-      return startingBaseNumber + 1;
+    }
+
+    private static float Flat(Vector3 v)
+    {
+      v.y = 0f;
+      return v.magnitude;
     }
 
     public void NotifyRunnersFair()

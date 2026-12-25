@@ -27,6 +27,18 @@ namespace Test
 
     private PitchingConfig config;
 
+    // 投球した瞬間に通知（見た目のアニメ用）
+    public event System.Action Pitched;
+
+    public bool HasPitched { get { return isPitched; } }
+    // CPUが投げるまでの残り秒数（人間操作・投球済みなら -1）
+    public float CpuTimeToPitch { get { return (!isPlayer && !isPitched) ? pitchInterval : -1f; } }
+
+    void Awake()
+    {
+      PlayerAnimator.Attach(gameObject, PlayerRole.Pitcher);
+    }
+
     void Start()
     {
       config = GameConfig.Pitching;
@@ -39,7 +51,7 @@ namespace Test
     {
       stickVector = InputService.BattingMove;
 
-      if (isPitched) return;
+      if (isPitched || !BattingManager.Instance.IsPlaying) return;
 
       // CPU側の投球トリガー
       if (!isPlayer)
@@ -67,7 +79,7 @@ namespace Test
 
     private void OnBattingA()
     {
-      if (isPlayer && !isPitched) ExecutePitch();
+      if (isPlayer && !isPitched && BattingManager.Instance.IsPlaying) ExecutePitch();
     }
 
     private void ExecutePitch()
@@ -110,6 +122,8 @@ namespace Test
       pitchedBallRigidbody.AddForce(Vector3.forward * pf, ForceMode.Impulse);
       isPitched = true;
       BattingManager.Instance.IsPitched = true;
+      Pitched?.Invoke();
+      GameAudio.Play(Sfx.Pitch);
 
       // 投球時のランナーを記憶
       RunnerManager.Instance.CacheRunnersAtPitch();

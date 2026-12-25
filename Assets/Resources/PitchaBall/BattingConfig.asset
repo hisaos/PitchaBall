@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a40f651706ad48a9a3b96f5d1c02b5b2, type: 3}
   m_Name: BattingConfig
   m_EditorClassIdentifier: 
-  power: 0.8
+  power: 1.02
   moveSpeed: 3
   batSwingSpeed: 2
   maxBatAngle: 90
@@ -20,5 +20,10 @@ MonoBehaviour:
   batCooldown: 1.5
   minLiftFactor: 0.3
   maxLiftFactor: 2
-  cpuSwingDelay: 0.8
-  cpuSwingDelayFlux: 0.1
+  cpuSwingAtStrike: 0.8
+  cpuSwingAtBall: 0.2
+  cpuMistimeChance: 0.35
+  cpuTimingError: 0.15
+  cpuReach: 1.75
+  cpuReachError: 0.45
+  strikeHalfWidth: 2
