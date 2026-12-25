@@ -139,7 +139,9 @@ namespace Test
         t.verticalOverflow = VerticalWrapMode.Overflow;
         var outline = t.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
-        outline.effectDistance = new Vector2(4f, -4f);
+        // 文字の大きさに合わせた太さにする
+        var width = t.fontSize * 0.04f;
+        outline.effectDistance = new Vector2(width, -width);
       }
     }
 
@@ -273,7 +275,8 @@ namespace Test
     void OnGUI()
     {
       if (IsPlaying) return;
-      var size = Mathf.Max(16, Screen.height / 20);
+      // 縦長の画面でも文字が横にはみ出さない大きさにする
+      var size = Mathf.Max(12, Mathf.Min(Screen.height / 20, Screen.width / 22));
       var style = new GUIStyle(GUI.skin.box) { fontSize = size, alignment = TextAnchor.MiddleCenter };
       style.normal.textColor = Color.white;
       if (IsTitle)
